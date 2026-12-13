@@ -1,0 +1,13 @@
+begin;
+create table public.orbe_pisa_state (id integer primary key check (id=1), state jsonb not null, revision bigint not null default 0);
+insert into public.orbe_pisa_state (id,state) values (1,'{"m":0,"d":0,"y":2,"g":null,"r":false,"f":false}');
+alter table public.orbe_pisa_state enable row level security;
+revoke all on public.orbe_pisa_state from public, anon, authenticated;
+grant select on public.orbe_pisa_state to anon, authenticated;
+grant update (state) on public.orbe_pisa_state to authenticated;
+create policy orbe_read on public.orbe_pisa_state for select to anon, authenticated using (id=1);
+create policy orbe_operator on public.orbe_pisa_state for update to authenticated using (id=1 and (select auth.uid())='9a690c31-28bb-4b02-b753-08aff6307d1b'::uuid) with check (id=1 and (select auth.uid())='9a690c31-28bb-4b02-b753-08aff6307d1b'::uuid);
+create function public.orbe_pisa_revision() returns trigger language plpgsql set search_path = '' as $$ begin new.revision := old.revision+1; return new; end; $$;
+create trigger orbe_pisa_revision before update on public.orbe_pisa_state for each row execute function public.orbe_pisa_revision();
+alter publication supabase_realtime add table public.orbe_pisa_state;
+commit;
